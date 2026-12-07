@@ -67,6 +67,7 @@ const SND={
  end:()=>play([[660,0,.12,"square",.2],[440,.15,.2,"square",.2]],"ui"),      // 통화 종료
  open:()=>play([[523,0,.05,"square",.18],[784,.06,.05,"square",.18],[1047,.12,.08,"square",.18]],"ui"),
  close:()=>play([[1047,0,.05,"square",.18],[784,.06,.05,"square",.18],[523,.12,.08,"square",.18]],"ui"),
+ send:()=>play([[784,0,.05,"square",.16],[988,.07,.05,"square",.16],[1319,.14,.05,"square",.16],[1760,.21,.09,"square",.16]],"ui"),  // 문자 전송
  msg:()=>play([[1319,0,.07,"square",.2],[1568,.09,.07,"square",.2],[2093,.18,.07,"square",.2],[1568,.27,.07,"square",.2],[2093,.36,.14,"square",.2]],"mg")};  // 문자 수신
 // 연결 대기음 (Calling 화면): 1초 울리고 2초 쉬기를 반복
 function waitOn(){waitOff();const one=()=>play([[[440,480],0,1,"sine",.16]],"lp");one();AUD.loopT=setInterval(one,3000)}
@@ -103,7 +104,7 @@ const hm=()=>{const d=pnow();return p2(d.getHours())+":"+p2(d.getMinutes())};
 const stamp=()=>pdate().slice(5)+" "+hm();
 const mmss=s=>p2(Math.floor(s/60))+":"+p2(s%60);
 // 메뉴
-function openItem(n){if(typeof PRIVATE_FILES!=="undefined"&&PRIVATE_FILES.menu===n)go({k:"pin",to:"files",title:n,buf:"",err:0});else if(n==="전화번호부")openPb();else if(n==="통화기록")openLog();else if(n==="설정")openSet();else if(n==="메모장")openMemo();else if(n==="메시지")openMsg();else if(n==="사진첩")openGal(false);else if(n==="비밀 폴더")go({k:"pin",buf:"",err:0});else if(n==="PRIVATE")go({k:"pin",to:"files",title:"PRIVATE",buf:"",err:0});else go({k:"stub",title:n})}
+function openItem(n){if(typeof PRIVATE_FILES!=="undefined"&&PRIVATE_FILES.menu===n)go({k:"pin",to:"files",title:n,buf:"",err:0});else if(n==="전화번호부")openPb();else if(n==="통화기록")openLog();else if(n==="설정")openSet();else if(n==="메모장")openMemo();else if(n==="메시지")openMsg();else if(n==="사진첩")openGal(false);else if(n==="음악")openMp3();else if(n==="비밀 폴더")go({k:"pin",buf:"",err:0});else if(n==="PRIVATE")go({k:"pin",to:"files",title:"PRIVATE",buf:"",err:0});else go({k:"stub",title:n})}
 const openMenu=()=>go(lst("메뉴",()=>MENU,i=>openItem(MENU[i])));
 // 전화번호부
 function openPb(){go(lst("전화번호부",()=>["＋ 새 연락처",...st.contacts.map(c=>esc(c.n||c.tel))],i=>i?openCt(i-1):newContact(),{oncall:i=>i&&startCall(st.contacts[i-1].tel,st.contacts[i-1].n)}))}
@@ -140,7 +141,7 @@ function bsp(e){const h=e.h;
 const ed=(label,mode,val,done)=>go({k:"ed",label,mode,val,done,kb:mode!=="123",h:null,hb:""});
 function typeKey(e,k){if(/[\d*#]/.test(k)&&e.val.length<(e.kb?24:16)){e.h=null;e.val+=k}}
 // 지금 글자를 받는 칸 (이름/번호 입력창 또는 메모의 제목/본문)
-const tgt=()=>{const s=T();if(s.k==="ed"&&s.kb)return s;if(s.k==="med")return s.f[s.fi];return null};
+const tgt=()=>{const s=T();if(s.k==="ed"&&s.kb)return s;if(s.k==="med")return s.f[s.fi];if(s.k==="mc")return s.f[0];return null};
 const KB={lang:"ko",sh:false};
 const KO={q:"ㅂ",w:"ㅈ",e:"ㄷ",r:"ㄱ",t:"ㅅ",y:"ㅛ",u:"ㅕ",i:"ㅑ",o:"ㅐ",p:"ㅔ",a:"ㅁ",s:"ㄴ",d:"ㅇ",f:"ㄹ",g:"ㅎ",h:"ㅗ",j:"ㅓ",k:"ㅏ",l:"ㅣ",z:"ㅋ",x:"ㅌ",c:"ㅊ",v:"ㅍ",b:"ㅠ",n:"ㅜ",m:"ㅡ"};
 const KS={"ㅂ":"ㅃ","ㅈ":"ㅉ","ㄷ":"ㄸ","ㄱ":"ㄲ","ㅅ":"ㅆ","ㅐ":"ㅒ","ㅔ":"ㅖ"};
@@ -149,12 +150,13 @@ const lab=c=>KB.lang==="ko"?((KB.sh&&KS[KO[c]])||KO[c]):(KB.sh?c.toUpperCase():c
 function kbKey(ch){const s=tgt();if(!s)return;
  const sv=s.val,sh=s.h&&{...s.h},sb=s.hb;
  if(HG.test(ch))hin(s,ch);else{s.h=null;s.val+=ch}
- if(s.val.length>(s.max||24)){s.val=sv;s.h=sh;s.hb=sb}
- if(T().k==="med")dirty(T());
+ if(s.val.length>(s.max||24)||(s.maxB&&bytes(s.val)>s.maxB)){s.val=sv;s.h=sh;s.hb=sb}
+ if(T().k==="med")dirty(T());if(T().k==="mc")T().dirty=true;
  KB.sh=false;SND.tap();fxNext="k";render()}
 function physKey(e){const s=tgt();if(e.ctrlKey||e.metaKey||e.altKey)return false;
  if(/^Key[A-Z]$/.test(e.code)){const c=e.code[3].toLowerCase();let ch;if(KB.lang==="ko"){ch=KO[c];if(e.shiftKey&&KS[ch])ch=KS[ch]}else ch=e.shiftKey?c.toUpperCase():c;kbKey(ch);return true}
  if(e.code==="Space"){kbKey(" ");return true}
+ if(e.key==="Enter"&&T().k==="mc"){kbKey("\n");return true}
  if(e.key==="Enter"&&T().k==="med"){const m=T();if(m.fi===0){m.fi=1;fxNext="k";render()}else kbKey("\n");return true}
  if(e.key.length===1&&/[^\w\s]/.test(e.key)){kbKey(e.key);return true}
  if(e.key==="Tab"){KB.lang=KB.lang==="ko"?"en":"ko";s.h=null;render();return true}
@@ -167,7 +169,7 @@ $("#kb").addEventListener("pointerdown",e=>{const t=e.target.closest("button");i
  if(t.dataset.ch!==undefined)return kbKey(t.dataset.ch);
  const a=t.dataset.a,s=tgt();
  if(a==="ok")return key("ok");if(a==="no")return key("sr");if(a==="nl")return kbKey("\n");
- if(a==="sh")KB.sh=!KB.sh;else if(a==="lang"){KB.lang=KB.lang==="ko"?"en":"ko";s.h=null}else if(a==="bs"){bsp(s);if(T().k==="med")dirty(T());SND.tap();fxNext="k"}
+ if(a==="sh")KB.sh=!KB.sh;else if(a==="lang"){KB.lang=KB.lang==="ko"?"en":"ko";s.h=null}else if(a==="bs"){bsp(s);if(T().k==="med")dirty(T());if(T().k==="mc")T().dirty=true;SND.tap();fxNext="k"}
  render()});
 // 통화
 // 새 통화 기록: 기존 기록 12개는 그대로 두고, 새 기록(nw)만 최근 30개까지 저장
@@ -216,10 +218,10 @@ function openLog(){go(lst("통화기록",s=>logItems(s),(i,s)=>{const x=logItems
 // 녹음 듣기: 줄마다 정해진 간격으로 대화가 나오고, 재생 위치는 녹음 길이에 맞춰 흘러감 (소리 없음)
 let recT=null;
 const recDur=r=>toSec(r.dur)||r.lines.length*3;
-const recLen=r=>r.lines.length*CALL_TIMING.lineMs+600;   // 화면에서 다 듣는 데 걸리는 시간(ms)
+const recLen=r=>r.lines.length*(CALL_TIMING.recMs||CALL_TIMING.lineMs)+600;   // 화면에서 다 듣는 데 걸리는 시간(ms)
 function openRecPlay(r){go({k:"rp",r,acc:0,t0:Date.now(),play:true});SND.sel();recRun()}
 function recPos(s){return Math.min(recLen(s.r),s.acc+(s.play?Date.now()-s.t0:0))}
-function recShown(s){return Math.min(s.r.lines.length,Math.floor((recPos(s)-300)/CALL_TIMING.lineMs)+1)}
+function recShown(s){return Math.min(s.r.lines.length,Math.floor((recPos(s)-300)/(CALL_TIMING.recMs||CALL_TIMING.lineMs))+1)}
 function recRun(){clearInterval(recT);recT=setInterval(recTick,200)}
 function recStop(){clearInterval(recT);recT=null}
 function recTick(){const s=T();if(s.k!=="rp"){recStop();return}
@@ -236,17 +238,76 @@ const msgKey=(t,m)=>t.with+"|"+m.date+"|"+m.time+"|"+m.text.slice(0,12);
 const sortedMsgs=t=>t.msgs.map((m,i)=>({m,i})).sort((a,b)=>(a.m.date+a.m.time).localeCompare(b.m.date+b.m.time)||a.i-b.i).map(x=>x.m);
 const isIn=m=>m.from!==PHONE.owner;
 const unread=t=>t.msgs.filter(m=>isIn(m)&&m.read===false&&!st.rd[msgKey(t,m)]).length;
-function openMsg(){go(lst("메시지",()=>MESSAGES.length?MESSAGES:["(메시지 없음)"],i=>{const t=MESSAGES[i];if(t)openThr(i)},
+// ---- 메시지 ----
+// 메뉴: 새 메시지 작성 / 받은 메시지함 / 보낸 메시지함 / 임시보관함
+// 받은 메시지함 = data.js의 MESSAGES 대화방 + 내가 보낸 메시지(st.sent). 원래 메시지는 바뀌지 않음
+// 내가 보낸 메시지(st.sent)와 임시보관함(st.drafts)은 이 폰 저장 공간(yg1)에만 저장
+const bytes=t=>[...String(t)].reduce((a,c)=>a+(c.charCodeAt(0)>127?2:1),0);   // 한글 2바이트, 영문·숫자 1바이트
+const toLabel=n=>nameOf(n)||fmt(digits(n))||"";
+// 번호에 맞는 대화방 키: data.js 대화방(이름의 번호가 같으면) → 없으면 번호로 새 대화방
+const roomKeyOf=n=>{const d=digits(n),t=MESSAGES.find(t=>d&&digits(telOf(t.with))===d);return t?"m:"+t.with:"n:"+d};
+function rooms(){const S2=st.sent||[],own=m=>({from:PHONE.owner,date:m.date,time:m.time,read:true,text:m.text,sid:m.id});
+ const base=MESSAGES.map(t=>({key:"m:"+t.with,with:t.with,cn:t.with,tel:telOf(t.with),msgs:t.msgs.concat(S2.filter(m=>m.room==="m:"+t.with).map(own))}));
+ const ex=[];S2.slice().reverse().forEach(m=>{if(m.room.startsWith("m:")&&MESSAGES.some(t=>"m:"+t.with===m.room))return;
+  let r=ex.find(x=>x.key===m.room);if(!r){r={key:m.room,with:toLabel(m.num),cn:nameOf(m.num),tel:m.num,msgs:[]};ex.push(r)}r.msgs.push(own(m))});
+ const last=r=>{const L=sortedMsgs(r),m=L[L.length-1];return m?m.date+m.time:""};
+ return base.concat(ex).map((r,i)=>({r,i,k:last(r)})).sort((a,b)=>a.k.localeCompare(b.k)||a.i-b.i).map(x=>x.r)}  // 마지막 메시지 날짜 오름차순 (오래된 대화방이 위)
+const roomBy=k=>rooms().find(r=>r.key===k);
+const MSGM=["새 메시지 작성","받은 메시지함","보낸 메시지함","임시보관함"];
+function openMsg(){go(lst("메시지",()=>MSGM,i=>{if(i==0)newMsg();else if(i==1)openInbox();else if(i==2)openSent();else openDrafts()},
+ {row:(m,i)=>{const n=i==1?MESSAGES.reduce((a,t)=>a+unread(t),0):i==2?(st.sent||[]).length:i==3?(st.drafts||[]).length:0;
+  return `<span class="cn">${i+1}. ${m}</span>${n?`<span class="td">${i==1?`<em>${n}</em>`:n}</span>`:""}`}}))}
+function openInbox(){go(lst("받은 메시지함",()=>{const R2=rooms();return R2.length?R2:["(메시지 없음)"]},i=>{const t=rooms()[i];if(t)openThr(t)},
  {row:t=>{if(typeof t==="string")return t;const L=sortedMsgs(t),m=L[L.length-1]||{},u=unread(t);
   return `<span class="tw"><span class="tn">${esc(t.with)}${u?` <em>${u}</em>`:""}</span><span class="tp">${m.from===PHONE.owner?"↗ ":""}${esc(m.text||"")}</span></span><span class="td">${esc(String(m.date||"").slice(5))}</span>`},
-  oncall:i=>{const t=MESSAGES[i];if(t)startCall(telOf(t.with),t.with)}}))}
-function openThr(i){const t=MESSAGES[i];t.msgs.forEach(m=>{if(isIn(m)&&m.read===false)st.rd[msgKey(t,m)]=1});save();go({k:"thr",ti:i,sc:-1})}
+  oncall:i=>{const t=rooms()[i];if(t)startCall(t.tel,t.cn)}}))}
+function openThr(t){t.msgs.forEach(m=>{if(isIn(m)&&m.read===false)st.rd[msgKey(t,m)]=1});save();go({k:"thr",rk:t.key,sc:-1})}
+// 새 메시지: 받는 사람 고르기 (번호 직접 입력 또는 전화번호부)
+function newMsg(){go(lst("받는 사람",()=>["번호 직접 입력",...st.contacts.map(c=>esc(c.n||c.tel))],i=>{
+  if(i===0)ed("받는 번호","123","",t=>{if(digits(t))compose(t)});else{const c=st.contacts[i-1];if(c)compose(c.tel)}},{lk:"선택"}))}
+// 작성 화면 (메모장과 같은 화면 자판). did: 임시보관함에서 이어 쓰는 경우
+function compose(num,rk,did,text){go({k:"mc",num:fmt(digits(num)),rk:rk||roomKeyOf(num),did:did||null,dirty:false,f:[{val:text||"",h:null,hb:"",max:1000,maxB:2000,multi:true}]})}
+function mcText(o){return o.f[0].val.replace(/\s+$/,"")}
+function putDraft(o){const tx=mcText(o);if(!tx)return false;st.drafts=st.drafts||[];
+ let d=o.did&&st.drafts.find(x=>x.id===o.did);if(d){d.text=tx;d.num=o.num;d.rk=o.rk;d.saved=nowStamp()}else{d={id:"d"+Date.now(),num:o.num,rk:o.rk,text:tx,saved:nowStamp()};st.drafts.unshift(d);o.did=d.id}
+ save();return true}
+// 종료 키·폴더 닫기로 나가면 쓰던 내용을 임시보관함에 자동 저장
+function autoDraft(o){if(o.dirty)putDraft(o)}
+function mcCancel(o){if(!o.dirty||!mcText(o)){SND.cancel();return bk()}SND.sel();
+ go(lst("임시보관함에 저장할까요?",()=>["예","아니오"],i=>{const c=S[S.length-2];if(i==0){putDraft(c);SND.save()}else SND.cancel();S.pop();S.pop();render()}))}
+// 전송: "전송 중…" → "전송 완료" → 그 사람 대화방으로
+function sendMc(o){const tx=mcText(o);if(!tx){SND.err();return render()}
+ st.sent=st.sent||[];const m={id:"s"+Date.now(),num:o.num,room:o.rk,date:pdate(),time:hm(),text:tx};st.sent.push(m);
+ if(o.did)st.drafts=(st.drafts||[]).filter(x=>x.id!==o.did);save();sendAnim(o.num,o.rk)}
+function sendAnim(num,rk){const w={k:"msnd",num,ph:0};SND.send();
+ if(T().k==="mc")S[S.length-1]=w;else S.push(w);render();
+ setTimeout(()=>{if(T()!==w)return;w.ph=1;SND.save();render();
+  setTimeout(()=>{if(T()!==w)return;S.pop();
+   while(S.length>1&&!(T().k==="thr"&&T().rk===rk)&&!(T().k==="lst"&&T().title==="메시지"))S.pop();
+   if(T().k==="thr"){T().sc=-1;render()}else{if(S.length===1)openMsg();const r=roomBy(rk);if(r)openThr(r);else render()}},800)},1400)}
+// 보낸 메시지함: 내가 보낸 메시지만 최신순. 열어서 보고 지울 수 있음
+const sentList=()=>(st.sent||[]).slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.id.localeCompare(a.id));
+const msgRow=(who,text,date)=>`<span class="tw"><span class="tn">${esc(who)}</span><span class="tp">${esc(text)}</span></span><span class="td">${esc(String(date||"").slice(5,10))}</span>`;
+function openSent(){go(lst("보낸 메시지함",()=>{const L=sentList();return L.length?L:["(보낸 메시지 없음)"]},i=>{const m=sentList()[i];if(m)go({k:"smv",id:m.id,sc:0})},
+ {lk:"열기",row:m=>typeof m==="string"?m:msgRow(toLabel(m.num),m.text,m.date)}))}
+function askDelSent(id){go(lst("삭제할까요?",()=>["예","아니오"],i=>{if(i==0){st.sent=(st.sent||[]).filter(x=>x.id!==id);save();SND.save();S.pop();S.pop();render()}else{SND.cancel();bk()}}))}
+// 임시보관함: 보내려다 만 메시지. 이어 쓰기 / 전송 / 삭제
+const draftList=()=>st.drafts||[];
+function openDrafts(){go(lst("임시보관함",()=>{const L=draftList();return L.length?L:["(저장된 메시지 없음)"]},i=>{const d=draftList()[i];if(d)draftOpts(d.id)},
+ {lk:"열기",row:d=>typeof d==="string"?d:msgRow(toLabel(d.num),d.text,d.saved)}))}
+function draftOpts(id){const D=()=>draftList().find(x=>x.id===id);
+ go(lst("임시보관함",()=>["이어 쓰기","전송","삭제"],i=>{const d=D();if(!d)return bk();
+  if(i==0){S.pop();compose(d.num,d.rk,d.id,d.text)}
+  else if(i==1){S.pop();st.sent=st.sent||[];st.sent.push({id:"s"+Date.now(),num:d.num,room:d.rk,date:pdate(),time:hm(),text:d.text});st.drafts=draftList().filter(x=>x.id!==id);save();sendAnim(d.num,d.rk)}
+  else go(lst("삭제할까요?",()=>["예","아니오"],j=>{if(j==0){st.drafts=draftList().filter(x=>x.id!==id);save();SND.save();S.pop();S.pop();render()}else{SND.cancel();bk()}}))},
+  {head:()=>{const d=D();return d?`<div class="dh">${esc(toLabel(d.num))}</div><div class="dp">${esc(d.text)}</div>`:""}}))}
 // 사진첩 / 비밀 폴더 (data.js의 GALLERY, PRIVATE)
 const photosOf=pv=>pv?PRIVATE.photos:GALLERY;
 function openGal(pv){go({k:"gal",pv,i:0})}
 // 폴더 나가기: 사진 화면과 목록을 닫고 그 전 화면으로 (비밀 폴더는 다시 잠김)
 function outGal(){while(S.length>1&&(T().k==="pv"||T().k==="gal"))S.pop();render()}
 // PRIVATE: 비밀 파일 목록 → 본문 보기 (목록을 나가면 다시 잠김)
+PRIVATE_FILES.files.sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));  // 비밀 폴더: 날짜 오름차순
 function openFiles(){go(lst(PRIVATE_FILES.title||"PRIVATE",()=>PRIVATE_FILES.files.length?PRIVATE_FILES.files:["(파일 없음)"],i=>{const f=PRIVATE_FILES.files[i];if(f)go({k:"fv",fi:i,sc:0})},
  {lk:"열기",head:PRIVATE_FILES.sub?()=>esc(PRIVATE_FILES.sub):undefined,row:f=>typeof f==="string"?f:`<span class="fn">${esc(f.name)}</span>${String(f.name).startsWith(f.date)?"":`<span class="fdt">${esc(f.date)}</span>`}`}))}
 // 메모장
@@ -268,6 +329,21 @@ function memoCancel(o){if(!o.dirty)return bk();
 function memoOpts(id){go(lst("메모",()=>["수정","삭제"],i=>{if(i==0){S.pop();memoEdit(id)}else go(lst("삭제할까요?",()=>["예","아니오"],j=>{if(j==0){st.memos=ownMemos().filter(x=>x.id!==id);if(st.mdraft&&st.mdraft.id===id)delete st.mdraft;save();S.pop();S.pop();S.pop();render()}else bk()}))}))}
 function openSet(){go(lst("설정",()=>["효과음: "+(st.mute?"꺼짐":"켜짐"),"음량: "+st.vol+"/5","모든 데이터 초기화"],i=>{if(i==0){st.mute=!st.mute;save();SND.sel()}else if(i==1){st.vol=st.vol%5+1;save();SND.sel()}else go(lst("초기화할까요?",()=>["예","아니오"],j=>{if(j==0){try{localStorage.removeItem("yg1")}catch(e){}location.reload()}else bk()}))}))}
 
+// ---- MP3 플레이어 (data.js의 MUSIC. 소리는 없고 화면만 재생) ----
+// 화면을 나가도 계속 재생되고, 곡이 끝나면 다음 곡으로 (마지막 곡 다음은 처음으로)
+const SONGS=typeof MUSIC!=="undefined"?MUSIC:[];
+const PL={i:Math.min(st.mpi||0,Math.max(0,SONGS.length-1)),play:false,acc:0,t0:0};
+if(st.mpv==null)st.mpv=3;
+const sLen=i=>toSec(SONGS[i]&&SONGS[i].dur)*1000;
+const mpPos=()=>Math.min(sLen(PL.i),PL.acc+(PL.play?Date.now()-PL.t0:0));
+function mpSet(i,play){PL.i=(i+SONGS.length)%SONGS.length;PL.acc=0;PL.t0=Date.now();if(play!=null)PL.play=play;st.mpi=PL.i;save()}
+function mpToggle(){if(PL.play){PL.acc=mpPos();PL.play=false}else{if(mpPos()>=sLen(PL.i))PL.acc=0;PL.play=true;PL.t0=Date.now()}}
+function openMp3(){if(!SONGS.length)return go({k:"stub",title:"MP3"});go(lst("음악",()=>SONGS,i=>{if(i!==PL.i||!PL.play)mpSet(i,true);go({k:"mp"})},
+ {lk:"재생",row:(m,i)=>`<span class="tw"><span class="tn">${i===PL.i&&PL.play?"♪ ":`${i+1}. `}${esc(m.title)}</span><span class="tp">${esc(m.artist)}</span></span>`}))}
+function mpTick(){if(!SONGS.length)return;
+ if(PL.play&&mpPos()>=sLen(PL.i)){mpSet(PL.i+1,true);if(T().k==="mp")render();else if(T().k==="lst"&&T().title==="음악")render()}
+ if(T().k==="mp"){const p=mpPos(),L2=sLen(PL.i),c=$("#lcd .mpc"),f=$("#lcd .mpf");if(c)c.textContent=mmss(Math.floor(p/1000));if(f)f.style.width=(L2?p/L2*100:0).toFixed(1)+"%"}}
+
 // ---- 키 처리 ----
 function key(k){
  if(!open)return;fxNext="k";
@@ -275,6 +351,7 @@ function key(k){
  if(s.k==="inc"){if(k==="call"||k==="ok"||k==="sl")answer(s);else if(k==="end"||k==="c"||k==="sr")reject(s);return}
  if(s.k==="call"){if(k==="end"||k==="c"||k==="sr")endCall(s);return}
  if(s.k==="cend"){if(k==="ok"||k==="sl"||k==="end"||k==="c"||k==="sr")leaveEnd(s);return}
+ if(s.k==="mc"&&(k==="end"||k==="msg"||k==="cam"))autoDraft(s);
  if(k==="end"){SND.cancel();return home()}
  if(k==="msg"){S=[S[0]];SND.sel();return openMsg()}
  if(k==="cam"){S=[S[0]];SND.sel();return openGal(false)}
@@ -325,10 +402,23 @@ function key(k){
   if(k==="l"||k==="u"||k==="r"||k==="d"){const j=(s.i+(k==="r"||k==="d"?1:n-1))%n;SND.nav();S[S.length-1]={k:"pv",pv:s.pv,i:j};const g=S[S.length-2];if(g&&g.k==="gal")g.i=j;return render()}
   else if(k==="sl"||k==="sr"||k==="c"||k==="ok"){SND.cancel();return bk()}
   else if(k==="out"){SND.cancel();return outGal()}}
- else if(s.k==="thr"){const l=$("#lcd .ls"),mx=l?l.scrollHeight-l.clientHeight:0,step=l?Math.max(10,l.clientHeight*.6):0,cur=s.sc<0?mx:(s.sc||0),t=MESSAGES[s.ti];
+ else if(s.k==="thr"){const l=$("#lcd .ls"),mx=l?l.scrollHeight-l.clientHeight:0,step=l?Math.max(10,l.clientHeight*.6):0,cur=s.sc<0?mx:(s.sc||0),t=roomBy(s.rk);
+  if(!t){SND.cancel();return bk()}
   if(k==="u"){s.sc=Math.max(0,cur-step);SND.nav()}else if(k==="d"){s.sc=Math.min(mx,cur+step);SND.nav()}
-  else if(k==="call"||k==="sl")return startCall(telOf(t.with),t.with);
+  else if(k==="call")return startCall(t.tel,t.cn);
+  else if(k==="sl"){SND.sel();return compose(t.tel,t.key)}
   else if(k==="sr"||k==="c"||k==="ok"){SND.cancel();return bk()}}
+ else if(s.k==="mc"){const f=s.f[0];
+  if(k==="ok"||k==="sl")return sendMc(s);
+  else if(k==="sr")return mcCancel(s);
+  else if(k==="c"){if(f.val){bsp(f);s.dirty=true}}
+  else if(k==="u"||k==="d"){const l=$("#lcd .ls");if(l)l.scrollTop+=(k==="d"?1:-1)*l.clientHeight*.6;SND.nav();return}
+  else if(/^[\d*#]$/.test(k)&&f.val.length<f.max&&bytes(f.val+k)<=f.maxB){f.h=null;f.val+=k;s.dirty=true}}
+ else if(s.k==="msnd")return;
+ else if(s.k==="smv"){const l=$("#lcd .ls"),mx=l?l.scrollHeight-l.clientHeight:0,step=l?Math.max(10,l.clientHeight*.6):0;
+  if(k==="u"){s.sc=Math.max(0,(s.sc||0)-step);SND.nav()}else if(k==="d"){s.sc=Math.min(mx,(s.sc||0)+step);SND.nav()}
+  else if(k==="ok"||k==="sl"){SND.sel();return askDelSent(s.id)}
+  else if(k==="sr"||k==="c"){SND.cancel();return bk()}}
  else if(s.k==="med"){const f=s.f[s.fi];
   if(k==="u")s.fi=0;else if(k==="d")s.fi=1;
   else if(k==="ok"||k==="sl"){SND.save();return memoSave(s)}
@@ -343,6 +433,12 @@ function key(k){
   if(k==="ok"||k==="sl"){if(s.done){s.acc=0;s.done=false;s.n=null;s.play=true;s.t0=Date.now();recRun()}else if(s.play){s.acc=recPos(s);s.play=false;recStop()}else{s.play=true;s.t0=Date.now();recRun()}SND.sel()}
   else if(k==="u"||k==="d"){const b=$("#lcd .rpl");if(b)b.scrollTop+=(k==="d"?1:-1)*b.clientHeight*.6;SND.nav();return}
   else if(k==="sr"||k==="c"){recStop();SND.cancel();return bk()}}
+ else if(s.k==="mp"){
+  if(k==="ok"||k==="sl"){mpToggle();SND.sel()}
+  else if(k==="r"){mpSet(PL.i+1);SND.nav()}
+  else if(k==="l"){if(mpPos()>3000)mpSet(PL.i);else mpSet(PL.i-1);SND.nav()}
+  else if(k==="u"||k==="d"){st.mpv=Math.max(0,Math.min(5,st.mpv+(k==="u"?1:-1)));save();SND.nav()}
+  else if(k==="sr"||k==="c"){SND.cancel();return bk()}}
  else if(s.k==="stub"){if(k==="sr"||k==="c"||k==="sl"){SND.cancel();bk();return}}
  render()}
 // ---- 그리기 ----
@@ -352,6 +448,7 @@ const sk=(l,m,r)=>`<div class="sk">${bt(l)}${bt(m)}${bt(r)}</div>`;
 $("#lcd").innerHTML='<div id="stbar"></div><div id="lcdm"></div>';
 const ICO={ant:'<svg viewBox="0 0 7 6" shape-rendering="crispEdges"><path d="M0 5h1v1H0zM2 3h1v3H2zM4 1h1v5H4zM6 0h1v6H6z" fill="currentColor"/></svg>',
  env:'<svg viewBox="0 0 9 7" shape-rendering="crispEdges"><path d="M0 0h9v7H0zM1 1v5h7V1zM1 1h1v1h1v1h1v1h1V3h1V2h1V1h1v1H7v1H6v1H5v1H4V4H3V3H2V2H1z" fill="currentColor" fill-rule="evenodd"/></svg>',
+ note:'<svg class="skn" viewBox="0 0 8 9" shape-rendering="crispEdges"><path d="M3 0h1v6H3zM4 0h2v1H4zM5 1h2v1H5zM6 2h1v2H6zM1 5h2v1H1zM0 6h4v2H0zM1 8h2v1H1z" fill="currentColor"/></svg>',
  bat:'<svg viewBox="0 0 12 7" shape-rendering="crispEdges"><path d="M0 0h11v7H0zM1 1v5h9V1zM11 2h1v3h-1zM2 2h2v3H2zM5 2h2v3H5z" fill="currentColor" fill-rule="evenodd"/></svg>'};
 let stbHtml="";
 // 새 문자 알림음: 안 읽은 문자가 새로 생기면 한 번만 (봉투 아이콘과 같은 기준). 소리가 켜진 뒤에만 울리고 울린 문자는 기억
@@ -359,7 +456,7 @@ function checkNewMsg(){if(!AUD.ctx||AUD.ctx.state!=="running")return;st.ntf=st.n
  MESSAGES.forEach(t=>t.msgs.forEach(m=>{const k=msgKey(t,m);if(isIn(m)&&m.read===false&&!st.rd[k]&&!st.ntf[k]){st.ntf[k]=1;nw++}}));
  if(nw){save();SND.msg()}}
 function updStbar(){const env=MESSAGES.some(t=>unread(t)>0);
- const h=`<span class="l"><b class="tt">T</b>${ICO.ant}${env?ICO.env:""}</span><span class="r"><span class="tm">${hm()}</span>${ICO.bat}</span>`;
+ const h=`<span class="l"><b class="tt">T</b>${ICO.ant}${env?ICO.env:""}${PL.play?ICO.note:""}</span><span class="r"><span class="tm">${hm()}</span>${ICO.bat}</span>`;
  if(h!==stbHtml){stbHtml=h;$("#stbar").innerHTML=h}}
 const PHI='<svg class="phi" viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M1 0h2v1h1v2H3v1h1v1h1v1h1V5h2v1h1v2H8v1H6V8H5V7H4V6H3V5H2V4H1V3H0V1h1z" fill="currentColor"/></svg>';
 const ARW='<span class="ar"><span data-k="u">▲</span><span data-k="d">▼</span></span>';
@@ -373,10 +470,16 @@ function render(){
   h=`<div class="lcd ml"><div class="mt">${s.title}</div>${tb}${hh?`<div class="hd">${hh}</div>`:""}<div class="ls">${it.map((m,i)=>`<div class="mi${i===s.i?" sel":""}${s.row?" cr":""}" data-i="${i}">${s.row?s.row(m,i,s):`${i+1}. ${m}`}</div>`).join("")}</div>${sk([s.lk||"선택","sl"],ARW,["뒤로","sr"])}</div>`}
  else if(s.k==="fv"){const f=PRIVATE_FILES.files[s.fi];
   h=`<div class="lcd ml"><div class="mt">${esc(f.name)}</div><div class="gcap"><span>${s.fi+1}/${PRIVATE_FILES.files.length}</span><span>${esc(f.date)}</span></div><div class="ls"><div class="fbody txt">${esc(f.body)}</div></div>${sk(["",""],ARW,["뒤로","sr"])}</div>`}
- else if(s.k==="thr"){const t=MESSAGES[s.ti];let pd="";
+ else if(s.k==="thr"&&!roomBy(s.rk))h=`<div class="lcd ml"><div class="mt">메시지</div><div class="ls bd">메시지가 없어요</div>${sk("","",["뒤로","sr"])}</div>`;
+ else if(s.k==="thr"){const t=roomBy(s.rk);let pd="";
   const body=sortedMsgs(t).map(m=>{const sep=m.date!==pd?`<div class="dsep"><span>${esc(m.date)}</span></div>`:"";pd=m.date;
    return sep+`<div class="bw ${isIn(m)?"rx":"tx"}"><div class="bb txt">${esc(m.text)}</div><div class="bt">${esc(m.time)}</div></div>`}).join("");
-  h=`<div class="lcd ml"><div class="mt">${esc(t.with)}</div><div class="ls thr">${body}</div>${sk(["통화","sl"],ARW,["뒤로","sr"])}</div>`}
+  h=`<div class="lcd ml"><div class="mt">${esc(t.with)}</div><div class="ls thr">${body}</div>${sk(["답장","sl"],ARW,["뒤로","sr"])}</div>`}
+ else if(s.k==="mc"){const f=s.f[0],b=bytes(f.val);
+  h=`<div class="lcd paper"><div class="ph1"><div class="pl">받는 사람</div><div class="pt">${esc(toLabel(s.num))}</div><div class="pl">내용</div></div><div class="ls pf on" data-f="0"><div class="pb txt">${esc(f.val)}<u>|</u></div></div>${sk(["전송","sl"],`<span class="cnt">${b>80?"장문 "+b+"/"+f.maxB:b+"/80"}</span>`,["취소","sr"])}</div>`}
+ else if(s.k==="msnd")h=`<div class="lcd ml"><div class="mt">메시지</div><div class="ls snd"><div class="sic${s.ph?" ok":""}">${ICO.env}</div><div class="stx">${s.ph?"전송 완료":"전송 중…"}</div><div class="rpbar"><i class="rpf${s.ph?" full":""}"></i></div><div class="sto">${esc(toLabel(s.num))}</div></div>${sk("","","")}</div>`;
+ else if(s.k==="smv"){const m=(st.sent||[]).find(x=>x.id===s.id);
+  h=m?`<div class="lcd paper"><div class="ph1"><div class="pl">받는 사람</div><div class="pt">${esc(toLabel(m.num))}</div><div class="pd">보냄 ${esc(m.date)} ${esc(m.time)}</div></div><div class="ls"><div class="pb txt">${esc(m.text)}</div></div>${sk(["삭제","sl"],ARW,["뒤로","sr"])}</div>`:`<div class="lcd ml"><div class="mt">보낸 메시지함</div><div class="ls bd">삭제된 메시지</div>${sk("","",["뒤로","sr"])}</div>`}
  else if(s.k==="pin")h=`<div class="lcd ml"><div class="mt">${esc(s.title||"비밀 폴더")}</div><div class="ls pin"><div class="pq">비밀번호 4자리를 입력하세요</div><div class="pdots">${[0,1,2,3].map(j=>`<i class="${j<s.buf.length?"on":""}"></i>`).join("")}</div><div class="perr">${s.err?(s.to==="files"?"비밀번호가 틀렸습니다<br>다시 입력하세요":"비밀번호가 틀렸습니다"):""}</div></div>${sk(["",""],"",["취소","sr"])}</div>`;
  else if(s.k==="gal"&&!photosOf(s.pv).length)h=`<div class="lcd ml"><div class="mt">${s.pv?"비밀 폴더":"사진첩"}</div><div class="ls bd">사진이 없어요</div>${sk("","",["나가기","out"])}</div>`;
  else if(s.k==="gal"){const P=photosOf(s.pv),c=P[s.i]||{};
@@ -389,6 +492,8 @@ function render(){
   h=`<div class="lcd paper"><div class="ph1"><div class="pl">제목</div><div class="pt pf${s.fi===0?" on":""}" data-f="0">${esc(f[0].val)}${cur(0)}</div><div class="pl">본문</div></div><div class="ls pf${s.fi===1?" on":""}" data-f="1"><div class="pb txt">${esc(f[1].val)}${cur(1)}</div></div>${sk(["저장","sl"],`<span class="cnt">${f[s.fi].val.length}/${f[s.fi].max}</span>`,["취소","sr"])}</div>`}
  else if(s.k==="ed")h=`<div class="lcd ml"><div class="mt">${s.label}</div><div class="ls"><div class="box${s.kb?" k":""}">${s.val}<u>|</u></div><div class="md">${s.kb?(KB.lang==="ko"?"한글":"ABC"):"123"}</div></div>${sk(["저장","sl"],["지움","c"],["취소","sr"])}</div>`;
  else if(s.k==="dial")h=`<div class="lcd ml"><div class="mt">전화걸기</div><div class="ls"><div class="box dn">${esc(fmt(s.num))}<u>|</u></div><div class="md dnm">${s.num?esc(nameOf(s.num)||(savedNoName(s.num)?"":"알 수 없는 번호")):""}</div></div>${sk(["통화","call"],["지움","c"],["뒤로","sr"])}</div>`;
+ else if(s.k==="mp"){const m=SONGS[PL.i],p=mpPos(),L2=sLen(PL.i);
+  h=`<div class="lcd ml"><div class="mt">MP3</div><div class="ls mp"><div class="mph"><div class="art"><svg viewBox="0 0 8 9" shape-rendering="crispEdges"><path d="M3 0h1v6H3zM4 0h2v1H4zM5 1h2v1H5zM6 2h1v2H6zM1 5h2v1H1zM0 6h4v2H0zM1 8h2v1H1z" fill="currentColor"/></svg></div><div class="mpi"><div class="mpn">${PL.i+1}/${SONGS.length}</div><div class="mpt">${esc(m.title)}</div><div class="mpa">${esc(m.artist)}</div></div></div><div class="eq${PL.play&&!RM?" on":""}">${[3,7,5,9,4,8,6,2,7,5,8,4].map((v,j)=>`<i style="--h:${v*10}%;--d:-${(j*.13).toFixed(2)}s"></i>`).join("")}</div><div class="rpbar"><i class="rpf mpf" style="width:${(L2?p/L2*100:0).toFixed(1)}%"></i></div><div class="mptm"><span class="mpc">${mmss(Math.floor(p/1000))}</span><span>${esc(m.dur)}</span></div><div class="mps"><span>${PL.play?"▶ 재생 중":"Ⅱ 일시정지"}</span><span class="mpv">음량 ${"▮".repeat(st.mpv)}${"▯".repeat(5-st.mpv)}</span></div></div>${sk([PL.play?"정지":"재생","sl"],'<span class="ar"><span data-k="l">◀</span><span data-k="r">▶</span></span>',["뒤로","sr"])}</div>`}
  else if(s.k==="rp"){const r=s.r;s.n=recShown(s);
   h=`<div class="lcd ml"><div class="mt">${esc(r.file)}</div><div class="gcap rc"><span>${esc(r.name)} · ${esc(r.type)}</span><span>${esc(r.date)} ${esc(r.time)}</span></div><div class="rpb"><div class="rpbar"><i class="rpf"></i></div><div class="rpt"></div><div class="rps">${s.done?"■ 재생 완료":s.play?"▶ 재생 중":"Ⅱ 일시정지"}</div></div><div class="ls rpl txt">${recLinesHtml(s)}</div>${sk([s.done?"다시":s.play?"정지":"재생","sl"],ARW,["뒤로","sr"])}</div>`}
  else if(s.k==="cdet"){const c=s.c,at=String(c.at),dt=PHONE.date.slice(0,4)+"."+at.slice(0,5),tm=at.slice(6);
@@ -412,6 +517,9 @@ function render(){
  if(s.k==="call")fitDlg();
  if(l&&s.k==="mv")l.scrollTop=s.sc||0;
  if(l&&s.k==="fv")l.scrollTop=s.sc||0;
+ if(l&&s.k==="smv")l.scrollTop=s.sc||0;
+ if(l&&s.k==="mc")l.scrollTop=l.scrollHeight;
+ if(s.k==="msnd"&&!RM)requestAnimationFrame(()=>{const f=L.querySelector(".rpf");if(f)f.classList.add("go")});
  if(s.k==="rp"){const b=L.querySelector(".rpl");if(b)b.scrollTop=b.scrollHeight;recBar(s)}else if(recT)recStop();
  if(l&&s.k==="thr")l.scrollTop=s.sc<0?l.scrollHeight:s.sc;
  if(l&&s.k==="med"&&s.fi===1)l.scrollTop=l.scrollHeight;
@@ -424,9 +532,15 @@ $("#lcd").onclick=e=>{if(!open)return;const t=e.target.closest("[data-k],[data-i
  else if(t.dataset.i!==undefined){if(s.k==="lst"){s.i=+t.dataset.i;SND.sel();s.pick(s.i,s);render()}}
  else key(t.dataset.k)};
 let lastHm="";
-const tick=()=>{const t=hm();updStbar();checkNewMsg();if(t===lastHm)return;lastHm=t;$("#ot").textContent=t;$("#od").textContent=pdate()+"("+pdow()+")";if(T().k==="idle")render()};
+// 바깥 화면: 노래 재생 중이면 시계 아래에 ♪ 곡 제목 – 가수 (길면 옆으로 흐름)
+const OM=document.createElement("div");OM.id="om";OM.className="om";OM.hidden=true;OM.innerHTML='<span class="omn">♪</span><span class="omw"><span class="omt"></span></span>';$("#oc .oc").appendChild(OM);
+let omTxt=null;
+function updOuter(){const on=PL.play&&SONGS.length>0,tx=on?SONGS[PL.i].title+" – "+SONGS[PL.i].artist:"";OM.hidden=!on;if(tx===omTxt)return;omTxt=tx;
+ const t=OM.querySelector(".omt"),w=OM.querySelector(".omw");t.textContent=tx;t.classList.remove("mq");t.style.removeProperty("--mx");
+ if(on&&!RM)requestAnimationFrame(()=>{const d=t.scrollWidth-w.clientWidth;if(d>1){t.style.setProperty("--mx",-d+"px");t.style.setProperty("--md",Math.max(4,d/12)+"s");t.classList.add("mq")}})}
+const tick=()=>{const t=hm();updStbar();checkNewMsg();updOuter();if(t===lastHm)return;lastHm=t;$("#ot").textContent=t;$("#od").textContent=pdate()+"("+pdow()+")";if(T().k==="idle")render()};
 // ---- 폴더 열기/닫기, 클로즈업 ----
-function swap(v){if(!v){zoom(false);waitOff();const s=T();if(s.k==="call")endCall(s);else if(s.k==="inc")reject(s);if(T().k==="cend")clearTimeout(T().tm)}open=v;SND[v?"open":"close"]();if(!v)home();render();const a=$(v?"#pc":"#po"),b=$(v?"#po":"#pc");a.classList.remove("show");setTimeout(()=>{a.classList.remove("on");b.classList.add("on");document.body.classList.toggle("cl",!v);$("#zm").hidden=!v;requestAnimationFrame(()=>b.classList.add("show"))},300);$("#tg").textContent=v?"폴더 닫기":"폴더 열기"}
+function swap(v){if(!v){zoom(false);waitOff();const s=T();if(s.k==="mc")autoDraft(s);if(s.k==="call")endCall(s);else if(s.k==="inc")reject(s);if(T().k==="cend")clearTimeout(T().tm)}open=v;SND[v?"open":"close"]();if(!v)home();render();const a=$(v?"#pc":"#po"),b=$(v?"#po":"#pc");a.classList.remove("show");setTimeout(()=>{a.classList.remove("on");b.classList.add("on");document.body.classList.toggle("cl",!v);$("#zm").hidden=!v;requestAnimationFrame(()=>b.classList.add("show"))},300);$("#tg").textContent=v?"폴더 닫기":"폴더 열기"}
 $("#pc").onclick=()=>{if(!open)swap(true)};
 $("#tg").onclick=()=>swap(!open);
 // 클로즈업: 예전 클로즈업(화면 위주 확대)보다 조금 작게. LCD를 화면 가운데에 크게 보여줌
@@ -446,4 +560,4 @@ $("#zm").onclick=()=>zoom(!z);
 document.body.classList.add("cl");  // 닫힌 폰은 화면 세로 가운데에
 tick();render();setInterval(tick,1000);
 // 통화 시간은 화면 전체를 다시 그리지 않고 숫자만 바꿈 (대사 전환이 끊기지 않게)
-setInterval(()=>{const s=T();if(s.k==="call"&&s.st==="on"){const e=$("#lcd .ctime");if(e)e.textContent=mmss(callSec(s))}},250);
+setInterval(()=>{mpTick();const s=T();if(s.k==="call"&&s.st==="on"){const e=$("#lcd .ctime");if(e)e.textContent=mmss(callSec(s))}},250);
