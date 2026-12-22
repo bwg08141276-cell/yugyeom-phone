@@ -16,6 +16,11 @@ function migrate(){
  if(st.v===3||st.v===4){const OLD=/^010-(\*{4}|1000)-000\d$/;const tn=n=>(CONTACTS.find(c=>c.n===n)||{}).tel;
   (st.contacts||[]).forEach(c=>{if(OLD.test(c.tel)&&tn(c.n))c.tel=tn(c.n)});
   (st.calls||[]).forEach(c=>{if(OLD.test(c.num)&&tn(c.name))c.num=tn(c.name);delete c.script})}
+ else if(st.v===7){  // 버전 7 → 8: 가상 번호의 가운데 자리만 1000 → 0000으로 (연락처·메모·보낸 문자는 그대로 둠)
+  const nn=v=>typeof v==="string"?v.replace(/^(n:)?(010)(-?)1000(-?)(000[1-9])$/,(m,a,b,c,d,e)=>(a||"")+b+c+"0000"+d+e).replace(/^(n:)?(02)(-?)1000(-?)(001[01])$/,(m,a,b,c,d,e)=>(a||"")+b+c+"0000"+d+e):v;
+  (st.contacts||[]).forEach(c=>{c.tel=nn(c.tel)});(st.calls||[]).forEach(c=>{c.num=nn(c.num)});
+  (st.sent||[]).forEach(m=>{m.num=nn(m.num);m.room=nn(m.room)});(st.drafts||[]).forEach(d=>{d.num=nn(d.num);d.rk=nn(d.rk)});
+  ["rd","once"].forEach(f=>{if(st[f])st[f]=Object.fromEntries(Object.entries(st[f]).map(([k,v])=>[nn(k),v]))})}
  else ["contacts","calls","memos","mdraft","rd"].forEach(k=>delete st[k]);
  st.v=DATA_VERSION;try{localStorage.setItem("yg1",JSON.stringify(st))}catch(e){}}
 migrate();
@@ -89,7 +94,7 @@ const nameOf=n=>{const d=digits(n);return d?(st.contacts.find(c=>digits(c.tel)==
 const savedNoName=n=>{const d=digits(n);return !!d&&st.contacts.some(c=>digits(c.tel)===d&&!c.n)};
 // 통화 화면의 이름 줄 + 번호 줄
 const whoHtml=(name,num)=>name?`<div class="nm">${esc(name)}</div><div class="n7">${esc(fmt(num))}</div>`:savedNoName(num)?`<div class="nm">${esc(fmt(num))}</div>`:`<div class="nm">알 수 없는 번호</div><div class="n7">${esc(fmt(num))}</div>`;
-// 번호 표시: 숫자만 입력하면 010-1001-0001처럼 하이픈을 넣어 보여줌 (*, #이 있으면 그대로)
+// 번호 표시: 숫자만 입력하면 010-0000-0001처럼 하이픈을 넣어 보여줌 (*, #이 있으면 그대로)
 const fmt=n=>{n=String(n||"");if(!/^\d+$/.test(n))return n;
  if(n.startsWith("02")){if(n.length<3)return n;if(n.length<6)return n.slice(0,2)+"-"+n.slice(2);if(n.length<10)return n.slice(0,2)+"-"+n.slice(2,5)+"-"+n.slice(5);return n.slice(0,2)+"-"+n.slice(2,6)+"-"+n.slice(6)}  // 서울 02 번호
  if(n.length<4)return n;if(n.length<8)return n.slice(0,3)+"-"+n.slice(3);return n.slice(0,3)+"-"+n.slice(3,7)+"-"+n.slice(7)};
